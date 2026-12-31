@@ -1,0 +1,562 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c1119;
+  --panel: #111822;
+  --line: #232e3b;
+  --soft: #94a4b9;
+  --a: #59e4cf;
+  --green: #24c2a5;
+  --red: #f36c7d;
+  font:
+    13px Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #e0e8f4;
+  background: var(--bg);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden],
+:empty:is(#notice, #hint) {
+  display: none !important;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+header,
+nav,
+button,
+label,
+.brand,
+section,
+#player,
+.instrument,
+footer,
+.summary strong,
+i,
+form div {
+  display: flex;
+  align-items: center;
+}
+header,
+section,
+footer,
+aside,
+dialog {
+  background: var(--panel);
+}
+header {
+  min-height: 54px;
+  gap: 6px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.brand,
+.pair {
+  border-right: 1px solid var(--line);
+  padding-right: 16px;
+  margin-right: 6px;
+  gap: 8px;
+}
+.brand {
+  font-size: 18px;
+  letter-spacing: -0.6px;
+}
+button,
+select,
+input {
+  font: inherit;
+  background: none;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+button,
+select {
+  padding: 0 9px;
+  border-radius: 5px;
+  height: 32px;
+  font-weight: 500;
+}
+button {
+  justify-content: center;
+  gap: 6px;
+  color: #b6c2d3;
+  white-space: nowrap;
+}
+:is(button, select):hover:enabled,
+#other:hover {
+  background: #202c3b;
+  color: #f4fbff;
+}
+button:disabled {
+  opacity: 0.37;
+  cursor: default;
+}
+button.on,
+#modes button.on,
+#other.on {
+  background: #173738;
+  color: var(--a);
+}
+:focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: -2px;
+}
+.pair,
+#other {
+  position: relative;
+  cursor: pointer;
+}
+.pair select {
+  appearance: none;
+  padding: 0 20px 0 0;
+  font-weight: 650;
+  font-size: 14px;
+}
+.pair i {
+  position: absolute;
+  right: 14px;
+  pointer-events: none;
+}
+#coin {
+  font: 700 16px/22px Arial;
+  color: white;
+  text-align: center;
+  width: 22px;
+  border-radius: 50%;
+  background: #f49a26;
+  transform: rotate(12deg);
+}
+#coin.eth {
+  background: #647fed;
+  transform: none;
+}
+select option {
+  color: #dce5ef;
+  background: var(--panel);
+}
+#other {
+  border-radius: 5px;
+  padding: 0 3px;
+  height: 32px;
+}
+#other select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  padding: 0;
+}
+#tf:not(:empty) {
+  padding-left: 6px;
+}
+.spacer {
+  flex: 1;
+}
+#modes {
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  gap: 3px;
+}
+#modes button {
+  height: 28px;
+  padding: 0 12px;
+}
+#modes svg,
+#strip svg {
+  width: 16px;
+}
+#controls {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 9px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+label {
+  gap: 6px;
+  color: var(--soft);
+}
+input,
+#speed {
+  background: var(--bg);
+  border: 1px solid #2c3847;
+  border-radius: 5px;
+  color: #e1ebf9;
+  padding: 5px 7px;
+  height: 31px;
+}
+input::-webkit-calendar-picker-indicator {
+  opacity: 0.75;
+}
+.primary {
+  color: #081b1c;
+  background: var(--a);
+  font-weight: 650;
+}
+#progress {
+  font-variant-numeric: tabular-nums;
+  color: #bacbe0;
+}
+main {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+aside {
+  width: 48px;
+  border-right: 1px solid var(--line);
+  padding: 8px 0;
+  overflow: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+aside button {
+  margin: 0 auto 5px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+aside svg {
+  width: 21px;
+  height: 21px;
+}
+hr {
+  width: 26px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 8px auto;
+}
+#plot {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+}
+#chart,
+#paper {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+#chart {
+  inset: 0;
+}
+#paper {
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  touch-action: none;
+}
+#paper.active {
+  pointer-events: all;
+  cursor: crosshair;
+}
+#paper g {
+  pointer-events: visiblePainted;
+  cursor: move;
+}
+#paper.active g {
+  pointer-events: none;
+}
+#paper circle {
+  cursor: grab;
+}
+#legend {
+  position: absolute;
+  z-index: 4;
+  left: 14px;
+  top: 11px;
+  display: flex;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  pointer-events: none;
+  right: 75px;
+  text-shadow: 0 1px 2px var(--bg);
+}
+.instrument {
+  gap: 8px;
+  font-size: 14px;
+}
+.tag {
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  background: #1b2937;
+  padding: 3px 5px;
+  border-radius: 4px;
+  color: #b3c7dd;
+}
+.exchange,
+#vol,
+#prices,
+small,
+#strip,
+footer {
+  color: var(--soft);
+  font-size: 12px;
+}
+#prices,
+#vol {
+  font-variant-numeric: tabular-nums;
+}
+#prices span {
+  margin: 0 7px 0 2px;
+}
+#vol {
+  width: 100%;
+}
+#notice,
+#hint {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 47%;
+  transform: translate(-50%, -50%);
+  padding: 10px 15px;
+  border-radius: 7px;
+  background: #17212fee;
+  border: 1px solid #324153;
+  text-align: center;
+  color: #c4d2e4;
+  pointer-events: none;
+}
+#hint {
+  top: auto;
+  bottom: 26px;
+  font-size: 12px;
+  transform: translateX(-50%);
+  color: var(--a);
+}
+#strip {
+  padding: 2px 10px;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+}
+#strip button {
+  height: 26px;
+  padding: 0 6px;
+}
+#link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#link:before {
+  content: '';
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+  background: #edb764;
+}
+#link.ok:before {
+  background: var(--a);
+}
+time {
+  font-variant-numeric: tabular-nums;
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+  margin-left: 8px;
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  justify-content: space-evenly;
+}
+footer div {
+  flex: 1;
+  padding-left: 3.4vw;
+  border-left: 1px solid var(--line);
+}
+footer b {
+  display: block;
+  font-size: 16px;
+  font-weight: 550;
+  color: #d6e2f2;
+  margin-top: 5px;
+}
+.summary {
+  padding: 0 20px;
+  border: none;
+  flex: 0 1 16%;
+}
+.summary strong {
+  gap: 7px;
+  color: #dee8f7;
+  font-size: 13px;
+}
+.summary i {
+  color: var(--a);
+}
+.summary small {
+  display: block;
+  margin: 4px 0 0 26px;
+}
+dialog {
+  border: 1px solid #39485d;
+  border-radius: 10px;
+}
+dialog::backdrop {
+  background: #03081088;
+}
+form div {
+  margin-top: 15px;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 1030px) {
+  .brand strong {
+    display: none;
+  }
+  header {
+    gap: 2px;
+    padding: 0 7px;
+  }
+  #intervals button {
+    padding: 0 6px;
+  }
+  #modes button {
+    padding: 0 7px;
+  }
+  .brand,
+  .pair {
+    padding-right: 10px;
+  }
+  .pair i {
+    right: 8px;
+  }
+  footer div {
+    padding-left: 2vw;
+  }
+}
+@media (max-width: 840px) {
+  #intervals,
+  #expand,
+  .summary {
+    display: none;
+  }
+  #strip {
+    gap: 2px;
+  }
+  #strip span:not(#link) {
+    display: none;
+  }
+  #legend {
+    gap: 5px;
+    left: 8px;
+    top: 7px;
+  }
+  #prices {
+    width: 100%;
+    font-size: 11px;
+  }
+  #prices span {
+    margin-right: 4px;
+  }
+  #link {
+    max-width: 33vw;
+  }
+  time {
+    font-size: 11px;
+    padding-left: 7px;
+    margin-left: 3px;
+  }
+  #controls {
+    gap: 6px;
+    padding: 6px;
+  }
+}
+@media (max-width: 620px) {
+  header {
+    min-height: 44px;
+  }
+  .brand,
+  #modes i,
+  #older span,
+  .exchange {
+    display: none;
+  }
+  #modes button {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .pair {
+    gap: 4px;
+    margin: 0;
+    padding-right: 2px;
+  }
+  .pair i {
+    right: 2px;
+  }
+  .pair select {
+    font-size: 12px;
+  }
+  .pair b {
+    display: none;
+  }
+  #other {
+    font-size: 12px;
+    padding: 0;
+  }
+  #tf:not(:empty) {
+    padding: 0;
+  }
+  #controls {
+    font-size: 11px;
+  }
+  input {
+    font-size: 11px;
+    padding: 3px;
+  }
+  aside {
+    width: 39px;
+  }
+  aside button {
+    height: 31px;
+  }
+  footer {
+    padding: 9px 0;
+  }
+  footer div {
+    font-size: 10px;
+    text-align: center;
+    padding: 0 2px;
+  }
+  footer b {
+    font-size: 13px;
+  }
+  #link {
+    font-size: 10px;
+    max-width: 36vw;
+  }
+  #clock {
+    display: none;
+  }
+  #prices {
+    font-size: 10px;
+  }
+  .change {
+    display: none;
+  }
+  #strip {
+    padding: 3px;
+  }
+  #strip button {
+    padding: 0 5px;
+  }
+  #notice,
+  #hint {
+    width: max-content;
+    max-width: 90%;
+  }
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#10151e" />
+    <title>Candrith · Futures</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="/mark.svg" width="27" alt="" /><strong>Candrith</strong></div>
+      <label class="pair"
+        ><b id="coin">₿</b
+        ><select id="symbol" aria-label="Contract">
+          <option>BTCUSDT</option>
+          <option>ETHUSDT</option></select
+        ><i data-icon="down"></i
+      ></label>
+      <nav id="intervals" aria-label="Timeframe"></nav>
+      <label id="other"
+        ><span id="tf"></span><i data-icon="down"></i
+        ><select id="interval" aria-label="All timeframes"></select
+      ></label>
+      <div class="spacer"></div>
+      <nav id="modes" aria-label="Session">
+        <button data-mode="Live"><i data-icon="radio"></i>Live</button>
+        <button data-mode="Replay"><i data-icon="replay"></i>Replay</button>
+        <button data-mode="Backtest"><i data-icon="flask"></i>Backtest</button>
+      </nav>
+      <button id="expand" data-icon="expand" title="Fullscreen"></button>
+    </header>
+    <section id="controls" hidden>
+      <label>Start <input type="datetime-local" id="from" required /></label>
+      <label id="end">End <input type="datetime-local" id="until" required /></label>
+      <small>UTC</small>
+      <button id="go" class="primary">Load</button>
+      <div id="player">
+        <button id="back" data-icon="back" title="Previous candle (←)"></button>
+        <button id="play" data-icon="play" title="Play or pause (Space)"></button>
+        <button id="next" data-icon="next" title="Next candle (→)"></button>
+        <select id="speed" aria-label="Candles per second">
+          <option>0.5×</option>
+          <option selected>1×</option>
+          <option>2×</option>
+          <option>5×</option>
+          <option>10×</option>
+          <option>25×</option>
+        </select>
+      </div>
+      <output id="progress"></output>
+    </section>
+    <main>
+      <aside id="tools" aria-label="Drawing tools"></aside>
+      <div id="plot">
+        <div id="chart"></div>
+        <svg id="paper" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="legend">
+          <div class="instrument">
+            <strong id="name"></strong><span class="tag">PERP</span><span class="exchange">Binance</span>
+          </div>
+          <div id="prices"></div>
+          <div id="vol"></div>
+        </div>
+        <div id="notice" role="status"></div>
+        <div id="hint"></div>
+      </div>
+    </main>
+    <section id="strip">
+      <button id="older" title="Prepend 499 earlier candles">
+        <i data-icon="history"></i><span>Earlier</span>
+      </button>
+      <button id="zoomOut" title="Zoom out" data-icon="minus"></button>
+      <button id="zoomIn" title="Zoom in" data-icon="plus"></button>
+      <button id="reset" title="Reset view" data-icon="reset"></button>
+      <button id="auto" title="Autoscale prices">Auto</button>
+      <button id="volume" title="Toggle volume" data-icon="volume"></button>
+      <div class="spacer"></div>
+      <span id="link"></span><time id="clock"></time>
+    </section>
+    <footer>
+      <div class="summary">
+        <strong><i data-icon="stats"></i>Performance</strong><small>No strategy</small>
+      </div>
+      <div>Net return<b>—</b></div>
+      <div>Win rate<b>—</b></div>
+      <div>Profit factor<b>—</b></div>
+      <div>Max drawdown<b>—</b></div>
+      <div>Closed trades<b>0</b></div>
+    </footer>
+    <dialog id="editor">
+      <form method="dialog">
+        <label>Chart text<input maxlength="100" id="annotation" autocomplete="off" required /></label>
+        <div>
+          <button value="cancel" formnovalidate>Cancel</button
+          ><button class="primary" value="save">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
