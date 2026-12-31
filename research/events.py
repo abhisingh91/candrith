@@ -1,6 +1,6 @@
 """Reproduce the Phase 2 event study. Python 3.10+, standard library only.
 Usage: python3 research/events.py /path/to/archive-cache [--fetch]
-No trading, execution engine, parameter search or access to holdout dates.
+Exploratory barrier probes only. No account, tuning or holdout access.
 """
 import csv
 import hashlib
@@ -111,18 +111,30 @@ def probe(bars, j, d, stop, target, tick, marks):
         exit_level = b.c
     _, _, _, _, pnl, risk = geometry(close, stop, exit_level, tick)
     optimistic = target if ambiguous else exit_level
-    marks.append(((optimistic-close)/(close-stop), pnl/risk, ambiguous))
+    # Compare price changes with the same stop-first order and notional denominator.
+    gross_bp = (exit_level-close)*10000/abs(close)
+    marks.append(((optimistic-close)/(close-stop), pnl/risk, ambiguous, gross_bp, pnl/abs(close)))
 
 
+def observe(counts, moves, bars, stage, at, d):
+    counts[stage] += 1
+    moves[stage].append(d*10000*(bars[at+16].c / bars[at].c - 1))
 
-def measure(bars, tick):
+
+def screen(bars, j, d, low, target, tick, counts, moves, marks):
+    observe(counts, moves, bars, "reclaim", j, d)
+    stop = (low//tick-1)*tick
+    target = target//tick*tick
+    if geometry(d*bars[j].c, stop, target, tick)[0]:
+        probe(bars, j, d, stop, target, tick, marks)
+        observe(counts, moves, bars, "room", j, d)
+        counts["long" if d > 0 else "short"] += 1
+
+
+def continuation(bars, tick):
     hours = [combine(bars[i:i+4]) for i in range(0, len(bars), 4)]
     bos = {i: breaks(hours, i) for i in range(4, len(hours))}
     counts, moves, marks = Counter(), defaultdict(list), []
-
-    def observe(stage, at, d):
-        counts[stage] += 1
-        moves[stage].append(d*10000*(bars[at+16].c / bars[at].c - 1))
 
     # i is the index of B. k is the last child of C. All stages get full follow-up.
     for i, d in bos.items():
@@ -136,7 +148,7 @@ def measure(bars, tick):
         counts["gap"] += 1
         if d*directional_move(bars, k) <= 0:
             continue
-        observe("aligned", k, d)
+        observe(counts, moves, bars, "aligned", k, d)
         edge, far, target = a.h, min(a.l, b.l), max(b.h, c.h)
         limit, touched, low = k+DAY, False, far
         for j in range(k+1, limit+1):
@@ -157,34 +169,65 @@ def measure(bars, tick):
             if bar.c < far or bar.h >= target:
                 break
             if bar.c > edge:
-                observe("reclaim", j, d)
-                stop = (low//tick-1)*tick
-                target = target//tick*tick
-                if geometry(bar.c, stop, target, tick)[0]:
-                    probe(bars, j, d, stop, target, tick, marks)
-                    observe("room", j, d)
-                    counts["long" if d > 0 else "short"] += 1
+                screen(bars, j, d, low, target, tick, counts, moves, marks)
                 break
     return counts, moves, marks
+
+
+def sweep(bars, tick):
+    counts, moves, marks = Counter(), defaultdict(list), []
+    for start in range(DAY, len(bars)-DAY-16+1, 16):
+        move = directional_move(bars, start-1)
+        if not move:
+            continue
+        d = 1 if move > 0 else -1
+        band = reflect(combine(bars[start-16:start]), d)
+        counts["blocks"] += 1
+        for j in range(start, start+16):
+            b = reflect(bars[j], d)
+            if b.h >= band.h:
+                break
+            if b.l >= band.l:
+                continue
+            counts["breach"] += 1
+            if (band.l <= b.o <= band.h and band.l < b.c < band.h
+                    and d*directional_move(bars, j) > 0):
+                screen(bars, j, d, b.l, band.h, tick, counts, moves, marks)
+            break
+    return counts, moves, marks
+
+
+def describe(marks):
+    gross, net, both, first_bp, net_bp = zip(*marks)
+    print(f"  paths {len(marks)}, collisions {sum(both)}, gross {mean(gross):+.3f}R, "
+          f"friction {mean(net):+.3f}R, same order {mean(first_bp):+.2f} / {mean(net_bp):+.2f} bp")
+
+
+def report(study, inputs):
+    print(study.__name__)
+    pooled, paths = [], []
+    for symbol, year, bars, tick in inputs:
+        counts, moves, marks = study(bars, tick)
+        pooled.extend(moves["room"])
+        paths.extend(marks)
+        print(symbol, year, len(bars), dict(counts))
+        for stage, values in moves.items():
+            if values:
+                print(f"  {stage:8} mean {mean(values):+.2f} bp, median {median(values):+.2f} bp")
+        if marks:
+            describe(marks)
+    if pooled:
+        print(f"Pooled {len(pooled)}, {sum(x>0 for x in pooled)} positive, mean {mean(pooled):+.3f} bp, median {median(pooled):+.3f} bp")
+    if paths:
+        describe(paths)
 
 
 if __name__ == "__main__":
     cache = Path(sys.argv[1])
     cache.mkdir(parents=True, exist_ok=True)
-    pooled, paths = [], []
-    for symbol, tick in [("BTCUSDT", 10), ("ETHUSDT", 1)]:
-        for year in [2022, 2023]:
-            bars = load(cache, symbol, year)
-            counts, moves, marks = measure(bars, tick)
-            pooled.extend(moves["room"])
-            paths.extend(marks)
-            print(symbol, year, len(bars), dict(counts))
-            for stage, values in moves.items():
-                print(f"  {stage:8} mean {mean(values):+.2f} bp, median {median(values):+.2f} bp")
-            if marks:
-                gross, net, both = zip(*marks)
-                print(f"  path {len(marks)}, collisions {sum(both)}, gross {mean(gross):+.3f}R, friction {mean(net):+.3f}R")
-    print(f"Pooled {len(pooled)}, {sum(x>0 for x in pooled)} positive, mean {mean(pooled):+.3f} bp, median {median(pooled):+.3f} bp")
-    gross, net, both = zip(*paths)
-    print(f"Paths {len(paths)}, collisions {sum(both)}, gross {mean(gross):+.3f}R, friction {mean(net):+.3f}R")
+    inputs = [(symbol, year, load(cache, symbol, year), tick)
+              for symbol, tick in [("BTCUSDT", 10), ("ETHUSDT", 1)]
+              for year in (2022, 2023)]
+    report(continuation, inputs)
+    report(sweep, inputs)
     print("Source manifest SHA-256", manifest.hexdigest())
