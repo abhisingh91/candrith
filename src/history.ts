@@ -28,6 +28,12 @@ export class Replay {
   get canRewind() {
     return this.revealed.length > 1
   }
+  // Start directly from a validated closed candle already visible in the picker.
+  startAt(bar: Bar) {
+    if (this.session.count || bar.time !== this.origin) throw Error('Unexpected starting candle')
+    this.session.advance(bar, this.boundary)
+    this.revealed.push(bar)
+  }
   async next(signal: AbortSignal) {
     if (this.done) return
     const next = this.at + this.step
@@ -76,12 +82,9 @@ export async function scan(
     until > floor(now, step)
   )
     throw Error('Choose an ordered range of closed candles')
-  const tail: Bar[] = []
   for await (const batch of history(m, from, until, signal)) {
     for (const b of batch) session.advance(b, b.time + step)
-    tail.push(...batch)
-    if (tail.length > 1500) tail.splice(0, tail.length - 1500)
     progress(session.count)
   }
-  return { session, tail }
+  return session
 }

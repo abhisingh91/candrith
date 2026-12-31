@@ -6,6 +6,7 @@ import {
   ColorType,
   type UTCTimestamp,
   type Logical,
+  type IPriceLine,
 } from 'lightweight-charts'
 import { drawings } from './draw.ts'
 import { el } from './icons.ts'
@@ -66,15 +67,21 @@ export function workspace() {
     step = 3600,
     hover: number | undefined,
     queued = false
+  let labels: IPriceLine[] = []
   const paper = drawings({
     now: () => data.at(-1)?.time ?? 0,
     size: () => chart.paneSize(),
-    from(x, y) {
-      const l = ts.coordinateToLogical(x),
-        p = candles.coordinateToPrice(y)
-      return !data.length || l === null || p === null
-        ? null
-        : { t: data[0].time + Math.round(l) * step, p: Math.round(p * 100) / 100 }
+    levels(levels) {
+      for (const label of labels) candles.removePriceLine(label)
+      labels = levels.map(({ price, color }) =>
+        candles.createPriceLine({
+          price,
+          color,
+          lineVisible: false,
+          axisLabelVisible: true,
+          title: '',
+        }),
+      )
     },
     to(a) {
       const offset = (a.t - (data[0]?.time ?? 0)) / step
@@ -122,7 +129,39 @@ export function workspace() {
       '%</span>'
     el('vol').innerHTML = 'Vol <span style="color:' + color + '">' + amount.format(b.volume) + '</span>'
   }
+  const cut = el('cut'),
+    hint = el('hint')
+  let pick: ((bar: Bar) => void) | undefined
+  const prompt = 'Select a closed candle to start replay'
+  function picker(onPick?: (bar: Bar) => void) {
+    pick = onPick
+    paper.reset()
+    el('plot').classList.toggle('picking', !!pick)
+    cut.hidden = true
+    hint.textContent = pick ? prompt : ''
+  }
+  chart.subscribeClick((e) => {
+    if (!pick || e.time === undefined || !data.length) return
+    const b = data[(Number(e.time) - data[0].time) / step]
+    if (b) pick(b)
+  })
   chart.subscribeCrosshairMove((e) => {
+    if (pick) {
+      const x = e.time === undefined ? null : ts.timeToCoordinate(e.time)
+      cut.hidden = x === null
+      if (x !== null) {
+        const { width, height } = chart.paneSize()
+        Object.assign(cut.style, {
+          left: x + 'px',
+          width: Math.max(0, width - x) + 'px',
+          height: height + 'px',
+        })
+        hint.textContent =
+          'Start here · ' +
+          new Date(Number(e.time) * 1000).toISOString().slice(0, 16).replace('T', ' ') +
+          ' UTC'
+      } else hint.textContent = prompt
+    }
     if (hover !== e.time) {
       hover = e.time as number | undefined
       legend()
@@ -194,6 +233,7 @@ export function workspace() {
     reset,
     snapshot: () => data.slice(),
     first: () => data[0]?.time,
+    last: () => data.at(-1)?.time,
     length: () => data.length,
     prepend(bars: Bar[]) {
       const range = ts.getVisibleLogicalRange()
@@ -201,10 +241,20 @@ export function workspace() {
       if (range)
         ts.setVisibleLogicalRange({ from: range.from + bars.length, to: range.to + bars.length })
     },
-    switchTo(key: string, seconds: number, clear: boolean) {
-      set([])
+    picker,
+    annotations: paper.replace,
+    switchTo(seconds: number, keepThrough?: number) {
+      picker()
+      paper.replace([])
       step = seconds
-      paper.switchTo(key, clear)
+      if (keepThrough === undefined) set([])
+      else {
+        // Keep the panned viewport but discard the in-progress live candle.
+        const end = data.findIndex((b) => b.time > keepThrough)
+        if (end >= 0) set(data.slice(0, end), false)
+        hover = undefined
+        legend()
+      }
     },
     rewind() {
       data.pop()
