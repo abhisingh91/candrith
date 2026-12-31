@@ -233,6 +233,7 @@ export function workspace() {
     reset,
     snapshot: () => data.slice(),
     first: () => data[0]?.time,
+    last: () => data.at(-1)?.time,
     length: () => data.length,
     prepend(bars: Bar[]) {
       const range = ts.getVisibleLogicalRange()

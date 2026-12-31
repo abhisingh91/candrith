@@ -178,10 +178,6 @@ function showResult(result: { session: Session; start: string; end: string }) {
   )
 }
 function cancelPick() {
-  if (!replay) {
-    switchMode('Live')
-    return
-  }
   picking = false
   chart.picker()
   playback()
@@ -208,11 +204,14 @@ function pickBar(boundary: number) {
   playback()
 }
 btn('pick').onclick = () => {
-  if (picking) cancelPick()
-  else if (replay) pickBar(replay.boundary)
-  else void loadPicker(begin())
+  if (picking) return cancelPick()
+  if (replay) return pickBar(replay.boundary)
+  // Before a session starts, Replay displays only confirmed candles.
+  const last = chart.last()
+  if (last !== undefined) pickBar(last + step)
+  else void loadPicker(begin(), true)
 }
-async function loadPicker(signal: AbortSignal) {
+async function loadPicker(signal: AbortSignal, activate = false) {
   loading = true
   btn('go').textContent = 'Cancel'
   playback()
@@ -225,7 +224,7 @@ async function loadPicker(signal: AbortSignal) {
     signal.throwIfAborted()
     chart.set(closed)
     status('Historical', true)
-    pickBar(boundary)
+    if (activate) pickBar(boundary)
   } catch (e) {
     if (!signal.aborted) problem(e)
   } finally {
@@ -413,7 +412,6 @@ function switchMode(next: Mode) {
       void run()
     } else if (keepThrough !== undefined && chart.length()) {
       status('Historical', true)
-      pickBar(keepThrough + step)
     } else void loadPicker(signal)
     playback()
   } else {
