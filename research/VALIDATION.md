@@ -2,7 +2,7 @@
 
 ## Development gate
 
-Both [development studies](FINDINGS.md) failed. The trading policy is flat. Phase 3 may implement the simulator and replay explanations as isolated experiments. Do not spend untouched samples trying to rescue a failed development result. Run the execution checks on fixtures and development years first. If they remain negative, stop that candidate and keep later years sealed. A revision needs an independent rationale, a new version and the full record of prior attempts.
+The [intraday studies](FINDINGS.md) and [multi-day breakout](TREND_RESULTS.md) failed their development gates. The trading policy is flat. Phase 3 may implement the simulator and replay explanations as isolated experiments. Do not spend untouched samples trying to rescue a failed development result. Run the execution checks on fixtures and development years first. If they remain negative, stop that candidate and keep later years sealed. A revision needs an independent rationale, a new version and the full record of prior attempts.
 
 ## Deterministic examples
 
@@ -26,7 +26,7 @@ These are synthetic acceptance tests, not historical trades. Prices use decimal 
 1. Reuse the same session origin, inputs, filters and event ordering for Live simulation, Replay and Backtest. Compare ordered decisions, reasons, level changes, fills, funding, positions, per-minute marks and the five dashboard metrics. Rechunk pages and replay at different speeds.
 2. Compare every decision prefix with a run that ends there. Corrupt only later candles and assert the prefix is unchanged. Test adjacent interval boundaries, stale updates, mid-order disconnects, gaps, corrected bars and duplicate pages. Restored state must reproduce the full history without duplicate fees.
 3. Validate historical filter versions, funding records and mark coverage. Record unresolved minutes and missing metadata explicitly. Never silently drop a bad interval or use a later filter in an earlier run. A coarse simulation must be labeled exploratory.
-4. Use separate test accounts for A, B and benchmarks. Compare **cash**, **equal-capital buy-and-hold of each perpetual** at the same 95% notional cap with fees and funding, and a **simple directional control**. For the control, follow the same daily move at each 4h boundary, flatten on neutral and reverse on a sign change only. Use the same one-minute delay and 95% cap when opening, with no intraperiod rebalancing. Report exposure and drawdown alongside returns.
+4. Use separate test accounts for A, B, C and benchmarks. Compare **cash**, **equal-capital buy-and-hold of each perpetual** at the same 95% notional cap with fees and funding, and a **simple directional control**. For the control, follow the same daily move at each 4h boundary, flatten on neutral and reverse on a sign change only. Use the same one-minute delay and 95% cap when opening, with no intraperiod rebalancing. Report exposure and drawdown alongside returns.
 
 ## Later evaluation lock
 

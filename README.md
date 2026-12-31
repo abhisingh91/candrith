@@ -2,7 +2,7 @@
 
 A chart-first workspace for Binance USDⓈ-M BTCUSDT and ETHUSDT perpetual contracts.
 
-Phase 2 tested two [price-action hypotheses](STRATEGY.md) on 2022–23 Binance data. Both failed the exploratory cost screen. [Read the results](research/FINDINGS.md) and [the next validation gates](research/VALIDATION.md). The app still provides charts, replay and data checks only. No exchange keys, trade signals or live orders.
+Phase 2 tested three [price-action hypotheses](STRATEGY.md) on 2022–23 Binance data. The [two intraday studies](research/FINDINGS.md) failed the cost screen. The [slower breakout study](research/TREND_RESULTS.md) ended positive only with open positions included and failed the [validation criteria](research/VALIDATION.md). The app still provides charts, replay and data checks only. No exchange keys, trade signals or live orders.
 
 ## Run locally
 
@@ -28,6 +28,6 @@ Use Node 22.13+ or 24. Run `npm ci`, then `npm run dev`. The browser needs acces
 
 Phase 1 checks include malformed pages, duplicates, gap repair, replay boundaries, cancellation, isolation and ledger arithmetic. Browser smoke checks covered both live symbols, a 720-bar ETH historical scan, cursor-based replay, selection-only price labels, a chart-free report and mobile layout. The local Node 24 benchmark took about 54 ms median for 525,946 synthetic candles over nine runs, excluding network, rendering, order simulation and strategy work. A separate headless Chromium zoom test with 499 captured hourly candles at 1366 × 768 recorded about 16.7 ms median and p95 frame intervals over 100 frames. These are local measurements, not guarantees.
 
-Run the optional offline research checks with `python3 -B research/test_events.py`. Python is only used for research and is absent from the app build. The [recorded study plan](research/PLAN.md) separates the initial hypothesis from later analysis.
+Run the optional offline research checks with `python3 -B -m unittest discover -s research`. Python is only used for research and is absent from the app build. The [recorded study plan](research/PLAN.md) separates the initial hypothesis from later analysis.
 
-Phase 3 should start with a shared paper simulator and deterministic replay restoration. Keep both experiments disabled by default. Phase 4 covers execution realism, walk-forward tests and sensitivity. Preserve later data until the development gate passes. Real orders require separate explicit authorization.
+Phase 3 should start with a shared paper simulator and deterministic replay restoration. Keep all three experiments disabled. Phase 4 covers execution realism, walk-forward tests and sensitivity. Preserve later data until the development gate passes. Real orders require separate explicit authorization.

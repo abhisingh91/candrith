@@ -1,6 +1,6 @@
 # Candrith · Phase 2 strategy specification v1
 
-**Stay flat.** Both research candidates failed the development screen after assumed costs. Keep them as frozen experiments for a simulated engine. No signals or orders are enabled in the app. Do not combine the candidates or automatically reverse their direction.
+**Stay flat.** All three experiments failed their development criteria. Keep them as frozen experiments for a simulated engine. No signals or orders are enabled in the app. Do not combine the candidates or automatically reverse their direction.
 
 Read [the evidence and limitations](research/FINDINGS.md), [the recorded plan](research/PLAN.md) and [the validation protocol](research/VALIDATION.md). These rules are independent interpretations of public concepts. The numerical choices are hypotheses, not attributed to JeaFx.
 
@@ -8,6 +8,7 @@ Read [the evidence and limitations](research/FINDINGS.md), [the recorded plan](r
 
 - **A · Break, return and reclaim.** A directional move closes outside a known range. Wait for a confirmed gap, a full return into its origin and a close back out. Test whether that rejection can resume the move.
 - **B · Failed break of a range.** A brief move against the daily direction breaches the previous 4h extreme and immediately closes back inside. Test whether price can traverse the range. This is a separate challenger. It needs no gap.
+- **C · Multi-day breakout.** The separate [frozen study](research/TREND_PLAN.md) uses 55-day structural breaks, 4h close confirmation and 20-day trailing exits. The [paper results](research/TREND_RESULTS.md) failed on ETH even with a positive marked balance. Its timing and exit rules are self-contained. Sections 1–3 below specify A and B.
 - **Default · Cash.** Run A and B in separate simulation accounts only when explicitly selected for research. The same data, sizing, execution and accounting apply to each. No voting, stacking or choosing the better signal in hindsight.
 
 ## 1. Data and clock
@@ -94,4 +95,4 @@ Keep the strategy clock independent of the UI. Replace the current display-inter
 
 Emit a reason record with ID, source times, known-at time, direction, levels, tags, invalidation, modeled costs, budget, quantity, actual simulated fills, funding and exit cause. Filter every overlay and reason by known-at time, including parent confirmations. Distinguish waiting, confirmed pending, open and closed states. Reuse `src/draw.ts` with selectable scale-only prices. No manual drawing panel. Backtest must remain chart-free.
 
-**Minimum acceptance cases** are in [the validation protocol](research/VALIDATION.md). Research implementation and validation can proceed without enabling either strategy by default.
+**Minimum acceptance cases** are in [the validation protocol](research/VALIDATION.md). Research implementation and validation can proceed without enabling any strategy.
