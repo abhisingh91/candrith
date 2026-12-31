@@ -19,7 +19,7 @@ const progress = el('progress'),
   notice = el('notice'),
   link = el('link')
 const dates = new Map<string, { start: string; end: string }>()
-const results = new Map<string, { session: Session; tail: Bar[]; start: string; end: string }>()
+const results = new Map<string, { session: Session; start: string; end: string }>()
 const checkpoints = new Map<string, { replay: Replay; bars: Bar[] }>()
 let m: Market = { symbol: 'BTCUSDT', interval: '1h' },
   mode: Mode = 'Live',
@@ -27,6 +27,8 @@ let m: Market = { symbol: 'BTCUSDT', interval: '1h' },
   key = ''
 let controller = new AbortController(),
   replay: Replay | undefined
+let lastClosed: number | undefined
+let picking = false
 let playing = false,
   timer = 0,
   busy = false,
@@ -52,9 +54,12 @@ function metrics(session?: Session) {
   document.querySelectorAll('footer b').forEach((b, i) => (b.textContent = values[i]))
 }
 function playback() {
-  btn('play').disabled = !replay || replay.done
-  btn('next').disabled = !replay || busy || replay.done
-  btn('back').disabled = !replay?.canRewind || busy
+  btn('pick').classList.toggle('on', picking)
+  btn('pick').disabled = loading || busy
+  btn('pick').setAttribute('aria-pressed', String(picking))
+  btn('play').disabled = picking || !replay || replay.done
+  btn('next').disabled = picking || !replay || busy || replay.done
+  btn('back').disabled = picking || !replay?.canRewind || busy
   btn('play').innerHTML = icon(playing ? 'pause' : 'play')
   if (replay?.session.last) {
     progress.textContent = utc(replay.at) + (replay.done ? ' · End' : '')
@@ -67,6 +72,9 @@ function pause() {
   playback()
 }
 function begin() {
+  picking = false
+  chart.picker()
+  from.disabled = until.disabled = false
   pause()
   controller.abort()
   controller = new AbortController()
@@ -81,7 +89,8 @@ function begin() {
 }
 function problem(e: unknown) {
   const msg = e instanceof Error ? e.message : 'Data unavailable'
-  notice.textContent = msg
+  if (mode === 'Backtest') outcome('Range check failed', msg, 'error')
+  else notice.textContent = msg
   status('Unavailable')
 }
 function later() {
@@ -142,45 +151,112 @@ speed.onchange = () => {
   }
 }
 document.addEventListener('keydown', (e) => {
-  if (
-    mode !== 'Replay' ||
-    e.target instanceof HTMLInputElement ||
-    e.target instanceof HTMLSelectElement ||
-    el<HTMLDialogElement>('editor').open
-  )
+  if (mode !== 'Replay' || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)
     return
+  if (picking && e.key === 'Escape') {
+    cancelPick()
+    return
+  }
   const action: Record<string, string> = { ArrowLeft: 'back', ArrowRight: 'next', Space: 'play' }
   if (action[e.code]) {
     e.preventDefault()
     btn(action[e.code]).click()
   }
 })
-function showResult(result: { session: Session; tail: Bar[] }) {
-  chart.set(result.tail)
+function outcome(state: string, detail: string, kind = '') {
+  el('state').textContent = state
+  el('detail').textContent = detail
+  el('outcome').className = kind
+}
+function showResult(result: { session: Session; start: string; end: string }) {
   metrics(result.session)
-  progress.textContent =
-    result.session.count.toLocaleString() +
-    ' candles checked · No strategy' +
-    (result.session.count > result.tail.length ? ' · Last 1,500 shown' : '')
-  status('Data validated', true)
+  progress.textContent = ''
+  outcome(
+    result.session.count.toLocaleString() + ' closed candles checked',
+    result.start.replace('T', ' ') + ' — ' + result.end.replace('T', ' ') + ' UTC · End excluded',
+    'ready',
+  )
+}
+function cancelPick() {
+  if (!replay) {
+    switchMode('Live')
+    return
+  }
+  picking = false
+  chart.picker()
+  playback()
+}
+function pickBar(boundary: number) {
+  pause()
+  picking = true
+  notice.textContent = ''
+  chart.picker((bar) => {
+    const selected = new Replay(m, bar.time, boundary)
+    selected.startAt(bar)
+    const bars = chart.snapshot()
+    // Never give the chart, price scale or legend any later candles.
+    const through = (bar.time - bars[0].time) / step + 1
+    begin()
+    checkpoints.delete(key)
+    chart.annotations([])
+    chart.set(bars.slice(0, through))
+    from.value = stamp(bar.time)
+    replay = selected
+    status('Historical', true)
+    playback()
+  })
+  playback()
+}
+btn('pick').onclick = () => {
+  if (picking) cancelPick()
+  else if (replay) pickBar(replay.boundary)
+  else void loadPicker(begin())
+}
+async function loadPicker(signal: AbortSignal) {
+  loading = true
+  btn('go').textContent = 'Cancel'
+  playback()
+  status('Loading')
+  notice.textContent = 'Loading closed candles…'
+  try {
+    const boundary = floor(await exchangeTime(signal), step)
+    signal.throwIfAborted()
+    const closed = await page(m, boundary - step * 498, 498, signal)
+    signal.throwIfAborted()
+    chart.set(closed)
+    status('Historical', true)
+    pickBar(boundary)
+  } catch (e) {
+    if (!signal.aborted) problem(e)
+  } finally {
+    if (!signal.aborted) {
+      loading = false
+      btn('go').textContent = 'Load'
+      playback()
+    }
+  }
 }
 async function run() {
   if (loading) {
     begin()
     status('Cancelled')
-    notice.textContent = 'Scan cancelled'
+    if (mode === 'Backtest') outcome('Cancelled', 'No partial results were saved.')
+    else notice.textContent = 'Replay loading cancelled'
     return
   }
   const isReplay = mode === 'Replay'
   const signal = begin()
-  chart.switchTo(key, step, true)
+  if (isReplay) chart.switchTo(step)
   results.delete(key)
   checkpoints.delete(key)
   loading = true
   btn('go').textContent = 'Cancel'
   const start = floor(num(from), step),
     end = floor(num(until), step)
-  notice.textContent = 'Loading Binance history…'
+  from.disabled = until.disabled = true
+  playback()
+  if (isReplay) notice.textContent = 'Loading Binance history…'
+  else outcome('Checking candles…', 'Fetching the selected UTC range from Binance.')
   status('Loading')
   try {
     if (!Number.isFinite(start) || (!isReplay && !Number.isFinite(end)))
@@ -200,7 +276,7 @@ async function run() {
       status('Historical', true)
     } else {
       const total = (end - start) / step
-      const result = await scan(
+      const session = await scan(
         m,
         start,
         end,
@@ -209,7 +285,8 @@ async function run() {
         (n) => (progress.textContent = n.toLocaleString() + ' / ' + total.toLocaleString() + ' candles'),
       )
       signal.throwIfAborted()
-      results.set(key, { ...result, start: from.value, end: until.value })
+      const result = { session, start: stamp(start), end: stamp(end) }
+      results.set(key, result)
       showResult(result)
     }
     notice.textContent = ''
@@ -221,6 +298,8 @@ async function run() {
   } finally {
     if (!signal.aborted) {
       loading = false
+      from.disabled = until.disabled = false
+      playback()
       btn('go').textContent = isReplay ? 'Load' : 'Run'
     }
   }
@@ -251,6 +330,8 @@ btn('older').onclick = async () => {
 }
 function switchMode(next: Mode) {
   // When changing interval or contract inside replay, align by close time.
+  const keepThrough = mode === 'Live' && next === 'Replay' ? lastClosed : undefined
+  lastClosed = undefined
   const cutoff = mode === 'Replay' && replay ? replay.at + step : undefined
   if (replay) checkpoints.set(key, { replay, bars: chart.snapshot() })
   if (key && mode !== 'Live') dates.set(key, { start: from.value, end: until.value })
@@ -261,7 +342,21 @@ function switchMode(next: Mode) {
   key = mode + '-' + m.symbol + '-' + m.interval
   const live = mode === 'Live',
     test = mode === 'Backtest'
-  chart.switchTo(key, step, false)
+  const main = document.querySelector('main')!,
+    footer = document.querySelector('footer')!
+  document.body.classList.toggle('testing', test)
+  main.hidden = el('strip').hidden = test
+  el('report').hidden = !test
+  el('contract').textContent = m.symbol + ' · ' + m.interval + ' · Perpetual'
+  if (test) {
+    el('range').append(el('controls'))
+    el('figures').append(footer)
+  } else {
+    main.before(el('controls'))
+    el('strip').after(footer)
+  }
+  chart.switchTo(step, keepThrough)
+  btn('pick').hidden = test
   el('controls').hidden = live
   el('end').hidden = !test
   el('player').hidden = test
@@ -274,8 +369,7 @@ function switchMode(next: Mode) {
     b.classList.toggle('on', b.dataset.mode === mode)
   for (const b of document.querySelectorAll<HTMLElement>('[data-tf]'))
     b.classList.toggle('on', b.dataset.tf === m.interval)
-  const compact = matchMedia('(max-width:840px)').matches
-  const other = compact || !el('intervals').querySelector('.on')
+  const other = !el('intervals').querySelector('.on')
   el('tf').textContent = other ? m.interval : ''
   el('other').classList.toggle('on', other)
   if (live) {
@@ -287,6 +381,7 @@ function switchMode(next: Mode) {
       bar(b, closed) {
         if (closed) {
           session.advance(b, b.time + step)
+          lastClosed = b.time
           if (chart.length()) metrics(session)
         }
         if (!chart.length()) {
@@ -313,22 +408,26 @@ function switchMode(next: Mode) {
       chart.set(resume.bars)
       playback()
       status('Historical', true)
-    } else {
-      if (cutoff !== undefined) from.value = stamp(floor(cutoff, step) - step)
+    } else if (cutoff !== undefined) {
+      from.value = stamp(floor(cutoff, step) - step)
       void run()
-    }
+    } else if (keepThrough !== undefined && chart.length()) {
+      status('Historical', true)
+      pickBar(keepThrough + step)
+    } else void loadPicker(signal)
+    playback()
   } else {
     const previous = results.get(key)
     if (previous) {
       from.value = previous.start
       until.value = previous.end
       showResult(previous)
-    } else notice.textContent = 'Select a UTC range and run a data check. No strategy installed.'
+    } else outcome('Ready to check history', 'Choose a UTC range. The end time is excluded.')
   }
 }
 for (const t of Object.keys(intervals)) {
   interval.add(new Option(t, t))
-  if (['1m', '5m', '15m', '1h', '4h', '1d'].includes(t)) {
+  if (['1m', '5m', '15m', '30m', '1h', '4h', '1d'].includes(t)) {
     const b = document.createElement('button')
     b.textContent = t
     b.dataset.tf = t
@@ -347,11 +446,6 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
   b.onclick = () => {
     if (mode !== b.dataset.mode) switchMode(b.dataset.mode as Mode)
   }
-}
-matchMedia('(max-width:840px)').onchange = (e) => {
-  const other = e.matches || !el('intervals').querySelector('.on')
-  el('tf').textContent = other ? m.interval : ''
-  el('other').classList.toggle('on', other)
 }
 btn('expand').onclick = () =>
   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()

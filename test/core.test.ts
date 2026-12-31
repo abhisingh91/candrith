@@ -72,14 +72,14 @@ test('replay reveals one closed candle at a time, rewinds across pages and stops
   assert.equal(r.session.count, 600)
   assert.throws(() => new Replay(m, 601 * 60, 601 * 60 + 20))
 })
-test('scan uses exclusive end, preserves only a bounded chart tail', async (t) => {
+test('scan uses exclusive end and retains no candle array', async (t) => {
   const fetch = source(t)
   const r = await scan(m, 60, 2002 * 60, 2002 * 60, signal, () => {})
   assert.equal(fetch.mock.callCount(), 5)
-  assert.equal(r.session.count, 2001)
-  assert.equal(r.session.last, 2001 * 60)
-  assert.equal(r.tail.length, 1500)
-  assert.equal(r.session.ledger, undefined)
+  assert.equal(r.count, 2001)
+  assert.equal(r.last, 2001 * 60)
+  assert.equal('tail' in r, false)
+  assert.equal(r.ledger, undefined)
   await assert.rejects(scan(m, 60, 180, 179, signal, () => {}))
 })
 test('abort stops the next page and prevents a partial result', async (t) => {
@@ -156,4 +156,35 @@ test('a websocket gap forces REST reconciliation before advancing the session', 
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(updates.slice(-2), [60060, 60120])
   assert.equal(session.last, 60060)
+})
+
+test('picked candle is the first visible close, isolated from context and later candles', async (t) => {
+  source(t)
+  const r = new Replay(m, 600, 795)
+  assert.throws(() => r.startAt(candle(row(660), 60)))
+  r.startAt(candle(row(600), 60))
+  assert.equal(r.at, 600)
+  assert.equal(r.session.count, 1)
+  assert.equal(r.canRewind, false)
+  assert.throws(() => r.startAt(candle(row(600), 60)))
+  assert.equal((await r.next(signal))?.time, 660)
+  r.previous()
+  assert.equal(r.at, 600)
+  assert.throws(() => new Replay(m, 780, 795))
+})
+test('selection alone determines which annotation prices appear', async () => {
+  const { priceLevels } = await import('../src/draw.ts')
+  const a = { t: 60, p: 102 },
+    b = { t: 120, p: 108 },
+    c = { t: 60, p: 100 }
+  assert.deepEqual(priceLevels(), [])
+  assert.deepEqual(
+    priceLevels({ type: 'long', points: [a, b, c], created: 60 }).map((x) => x.price),
+    [102, 108, 100],
+  )
+  assert.deepEqual(
+    priceLevels({ type: 'box', points: [a, b], created: 60 }).map((x) => x.price),
+    [102, 108],
+  )
+  assert.equal(priceLevels({ type: 'fib', points: [a, b], created: 60 })[3].price, 105)
 })

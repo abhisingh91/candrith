@@ -32,6 +32,9 @@
       <button id="expand" data-icon="expand" title="Fullscreen"></button>
     </header>
     <section id="controls" hidden>
+      <button id="pick" title="Select a starting candle on the chart">
+        <i data-icon="cursor"></i>Select bar
+      </button>
       <label>Start <input type="datetime-local" id="from" required /></label>
       <label id="end">End <input type="datetime-local" id="until" required /></label>
       <small>UTC</small>
@@ -52,7 +55,6 @@
       <output id="progress"></output>
     </section>
     <main>
-      <aside id="tools" aria-label="Drawing tools"></aside>
       <div id="plot">
         <div id="chart"></div>
         <svg id="paper" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -64,12 +66,13 @@
           <div id="vol"></div>
         </div>
         <div id="notice" role="status"></div>
+        <div id="cut" hidden></div>
         <div id="hint"></div>
       </div>
     </main>
     <section id="strip">
-      <button id="older" title="Prepend 499 earlier candles">
-        <i data-icon="history"></i><span>Earlier</span>
+      <button id="older" title="Load older candles for viewing only">
+        <i data-icon="history"></i><span>Load earlier</span>
       </button>
       <button id="zoomOut" title="Zoom out" data-icon="minus"></button>
       <button id="zoomIn" title="Zoom in" data-icon="plus"></button>
@@ -89,15 +92,19 @@
       <div>Max drawdown<b>—</b></div>
       <div>Closed trades<b>0</b></div>
     </footer>
-    <dialog id="editor">
-      <form method="dialog">
-        <label>Chart text<input maxlength="100" id="annotation" autocomplete="off" required /></label>
-        <div>
-          <button value="cancel" formnovalidate>Cancel</button
-          ><button class="primary" value="save">Save</button>
-        </div>
-      </form>
-    </dialog>
+    <article id="report" hidden>
+      <div class="report-head">
+        <h1>Backtest</h1>
+        <span id="contract"></span>
+      </div>
+      <div id="range"></div>
+      <div id="outcome" role="status">
+        <strong id="state"></strong>
+        <span id="detail"></span>
+      </div>
+      <div id="figures"></div>
+      <p>No strategy installed. This run checks candle coverage only.</p>
+    </article>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
